@@ -76,11 +76,12 @@ Both are geometry-agnostic, and we use them as baselines.
 \section{Methodology and Implementation}
 \begin{figure*}[t]
 \centering
-\includegraphics[width=\textwidth]{fig_qualitative_Adirondack.pdf}\\[-1mm]
-\includegraphics[width=\textwidth]{fig_qualitative_Motorcycle.pdf}
-\caption{Qualitative comparison with Depth Anything~V2 depth. The yellow box in the input marks the crop
-shown in the remaining panels. Telea blends the red foreground into the disocclusion, while our filler uses background colours only.
-Residual streaks come from depth errors along the object boundary.}
+\includegraphics[width=\textwidth]{fig_qualitative_Adirondack.pdf}\\[-0.5mm]
+{\footnotesize (a) Middlebury Adirondack, Depth Anything~V2 depth: the yellow box marks the crop shown in the other panels.}\\[1mm]
+\includegraphics[width=\textwidth]{fig_in_the_wild.pdf}\\[-0.5mm]
+{\footnotesize (b) The author's own photos (no ground truth) with our full pipeline; view the anaglyphs with red-cyan glasses.}
+\caption{Qualitative results. In (a), Telea blends the red foreground into the disocclusion, while our filler
+uses background colours only. The residual streaks come from depth errors along the object boundary.}
 \label{fig:qual}
 \end{figure*}
 
@@ -159,8 +160,10 @@ shows that background propagation alone already yields most of the PSNR gain (21
 smoothing removes streaks (LPIPS$_h$ 0.157$\rightarrow$0.142). With estimated depth the gap narrows to
 +0.21\,dB and LPIPS$_h$ 0.216 vs.\ 0.230 (Telea) and 0.217 (Navier-Stokes). Our filler still beats Telea on
 14 of 15 scenes and Navier-Stokes on 10.
-Fig.~\ref{fig:qual} shows the reason: Telea pulls red foreground colour into the hole, while ours keeps the
-background.
+Fig.~\ref{fig:qual}a shows the reason: Telea pulls red foreground colour into the hole, while ours keeps the
+background. We also tried sampling the background $m$ pixels away from the hole boundary, to skip mixed
+boundary pixels. This consistently hurt on both depth sources (oracle PSNR$_h$ 21.79$\rightarrow$21.16\,dB for
+$m{=}0\rightarrow4$), so we keep $m{=}0$.
 
 \begin{figure}[t]
 \centering
@@ -194,10 +197,17 @@ of the image (Fig.~\ref{fig:sweep}), which motivates conservative stereo strengt
 \label{fig:sweep}
 \end{figure}
 
-\textbf{Runtime.} Per $\sim$0.35\,MP image: depth inference 34--110\,ms (mean 61\,ms), edge snapping 2\,ms,
-warping 70\,ms, and filling 15\,ms (stretch), 25\,ms (our propagation only), $\approx$150\,ms (Telea/NS), and 417\,ms (ours, full).
+\textbf{In-the-wild photos.} On four phone photos (Fig.~\ref{fig:qual}b; $960{\times}1280$, $d_{\max}{=}3\%$
+of the width), holes cover 2.6--6.1\% of the image. Depth Anything~V2 resolves the stair railing remarkably well,
+and the anaglyphs give a convincing depth effect. Without edge snapping, dark ghost pixels trail the microphone's
+outline, and snapping removes them. Large disocclusions over textured walls show horizontal streaks, which
+is the extrapolation limit of any local filler.
+
+\textbf{Runtime.} Per $\sim$0.35\,MP image: depth inference 25--94\,ms (mean 45\,ms), edge snapping 2\,ms,
+warping 58\,ms, and filling 15\,ms (stretch), 22\,ms (our propagation only), $\approx$145\,ms (Telea/NS), and 446\,ms (ours, full).
 The full filler is the slowest stage because the depth-gated convolution is a Python loop over offsets, which
-could be vectorised on the GPU.
+could be vectorised on the GPU. On Windows, PyTorch's OpenMP threads busy-waiting slowed our CPU stages 3--6$\times$
+until we set \texttt{OMP\_WAIT\_POLICY=PASSIVE}.
 
 \section{Limitations and Conclusion}
 \textbf{Limitations.} (1)~Monocular depth is only relative. In the wild, stereo strength is a user choice

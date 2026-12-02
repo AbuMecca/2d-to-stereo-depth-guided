@@ -201,6 +201,20 @@ All numbers are means over the 15 Middlebury scenes (`Results/tables/main_table.
 5. **Our synthetic pairs are stereo-consistent:** SGBM's error on them (11–12% bad-2px) is *lower* than on the
    real pairs (16%). Holes grow linearly with stereo strength (5.7% → 17.5% for 0.5× → 2×).
 
+**Two extra findings worth telling (they show real experimenting, not just running code):**
+- **A hypothesis we rejected.** We suspected the halo next to objects came from "mixed" boundary pixels, so we
+  tried sampling the background *m* pixels further away. On Middlebury it made every metric slightly worse
+  (PSNR_h 21.79 → 21.16 dB for m = 0 → 4), so we kept m = 0. File: `Results/tables/ablation_margin.csv`.
+  A negative result is still a result, and it's reported in the paper.
+- **A performance bug we found and fixed.** In-the-wild photos ran 3–6× slower than expected. We profiled it
+  step by step: just `import torch` made a NumPy sort go from 46 ms to 204 ms. The cause is PyTorch's OpenMP
+  worker threads *busy-waiting* (spinning) and stealing CPU time from NumPy/OpenCV. Setting
+  `OMP_WAIT_POLICY=PASSIVE` before torch loads (`stereo3d/__init__.py`) fixed it: warp 900 → 260 ms on a 1.2 MP photo.
+
+**Your own photos (`Assets/samples/`, Fig. 1b in the paper):** the hallway (long depth range), the
+microphone (big depth jump, best for showing holes), the plush toys (layers + see-through glasses), and the staircase
+(thin railing). Depth Anything handles the railing surprisingly well. The microphone is the best photo for showing edge snapping.
+
 **Honest weaknesses (say them before the TA does):**
 - Our full filler is the slowest stage (~0.4 s) because the depth-gated convolution is a Python loop.
   The propagation-only variant takes 25 ms and keeps most of the gain.
@@ -226,5 +240,6 @@ All numbers are means over the 15 Middlebury scenes (`Results/tables/main_table.
 3. **Pipeline** tab: depth (bright = near), then the magenta holes on the right of the bike: "this is what must be invented."
 4. Move **stereo strength** to 6%, Convert again: the holes get wider (matching our E4 sweep).
 5. Click **Compare all methods**: point at Telea's red smear vs ours.
-6. Untick **edge snapping**: ghost pixels appear along the edges.
-7. Upload your own photo to prove it works on unseen input.
+6. Upload `Assets/samples/microphone_desk.jpg` (your own photo, which proves it works on unseen input) and Convert.
+7. Untick **edge snapping** and Convert: dark ghost pixels trail the microphone's right edge. Tick it again
+   and they disappear. This is contribution #1, visible live.

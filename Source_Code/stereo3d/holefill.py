@@ -66,20 +66,36 @@ def fill_inpaint(image: np.ndarray, hole: np.ndarray, method: str = "telea", rad
 
 def fill_depth_aware(image: np.ndarray, hole: np.ndarray, disparity: np.ndarray,
                      radius: int = 6, sigma: float = 3.0, depth_tol: float = 1.0,
-                     smooth: bool = True, **_) -> np.ndarray:
-    """Our method. ``disparity`` is the WARPED disparity (NaN inside holes)."""
+                     smooth: bool = True, bg_margin: int = 0, **_) -> np.ndarray:
+    """Our method. ``disparity`` is the WARPED disparity (NaN inside holes).
+
+    ``bg_margin`` > 0 samples the background ``bg_margin`` pixels AWAY from the hole
+    boundary and ignores the boundary pixels during smoothing. Estimated depth edges
+    often sit slightly inside the true object outline, so the first "background" pixels
+    next to a hole can still be foreground colour (a mixed-pixel halo).
+    """
     img = image.astype(np.float32)
     disp = np.where(hole, np.nan, disparity).astype(np.float32)
     left, right = nearest_valid_indices(~hole)
-    rows = np.arange(hole.shape[0])[:, None]
+    h, w = hole.shape
+    rows = np.arange(h)[:, None]
 
     inf = np.float32(np.inf)
     d_l = np.where(left >= 0, disp[rows, np.maximum(left, 0)], inf)
     d_r = np.where(right >= 0, disp[rows, np.maximum(right, 0)], inf)
     # Background = smaller disparity. Missing side has +inf so it is never picked
     # unless both are missing (whole-row hole, handled by the fallback below).
-    pick = np.where(d_l <= d_r, left, right)
+    use_left = d_l <= d_r
+    pick = np.where(use_left, left, right)
     unresolved = hole & (pick < 0)
+
+    if bg_margin > 0:
+        # step further into the background, but only onto valid pixels of similar depth
+        shifted = np.where(use_left, pick - bg_margin, pick + bg_margin)
+        inside = (shifted >= 0) & (shifted < w)
+        sc = np.clip(shifted, 0, w - 1)
+        ok = inside & ~hole[rows, sc] & (disp[rows, sc] <= np.minimum(d_l, d_r) + depth_tol)
+        pick = np.where(ok & (pick >= 0), shifted, pick)
 
     out = _copy_from_columns(img, hole & ~unresolved, pick)
     bg_disp = disp.copy()
@@ -87,7 +103,14 @@ def fill_depth_aware(image: np.ndarray, hole: np.ndarray, disparity: np.ndarray,
     bg_disp[sel] = np.minimum(d_l, d_r)[sel]
 
     if smooth and sel.any():
-        out = _depth_guided_smooth(out, bg_disp, sel, radius, sigma, depth_tol)
+        guide = bg_disp
+        if bg_margin > 0:
+            # boundary pixels within bg_margin of a hole may be mixed: exclude them as sources
+            k = np.ones((1, 2 * bg_margin + 1), np.uint8)
+            rim = cv2.dilate(hole.astype(np.uint8), k).astype(bool) & ~hole
+            guide = bg_disp.copy()
+            guide[rim] = np.nan
+        out = _depth_guided_smooth(out, guide, sel, radius, sigma, depth_tol)
 
     out = np.clip(out, 0, 255).astype(np.uint8)
     if unresolved.any():

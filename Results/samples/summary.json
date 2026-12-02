@@ -1,0 +1,58 @@
+[
+  {
+    "photo": "hallway.jpg",
+    "size": [
+      960,
+      1280
+    ],
+    "max_disp_px": 28.8,
+    "hole_pct": 5.65,
+    "depth_ms": 36.1,
+    "edge_ms": 17.5,
+    "warp_ms": 268.5,
+    "fill_ms": 906.6,
+    "telea_fill_ms": 222.0
+  },
+  {
+    "photo": "microphone_desk.jpg",
+    "size": [
+      960,
+      1280
+    ],
+    "max_disp_px": 28.8,
+    "hole_pct": 2.73,
+    "depth_ms": 36.2,
+    "edge_ms": 15.3,
+    "warp_ms": 293.3,
+    "fill_ms": 396.0,
+    "telea_fill_ms": 107.1
+  },
+  {
+    "photo": "plush_toys.jpg",
+    "size": [
+      960,
+      1280
+    ],
+    "max_disp_px": 28.8,
+    "hole_pct": 2.64,
+    "depth_ms": 35.8,
+    "edge_ms": 13.7,
+    "warp_ms": 291.8,
+    "fill_ms": 453.4,
+    "telea_fill_ms": 153.7
+  },
+  {
+    "photo": "staircase.jpg",
+    "size": [
+      960,
+      1280
+    ],
+    "max_disp_px": 28.8,
+    "hole_pct": 6.08,
+    "depth_ms": 36.6,
+    "edge_ms": 14.0,
+    "warp_ms": 284.5,
+    "fill_ms": 878.2,
+    "telea_fill_ms": 238.8
+  }
+]

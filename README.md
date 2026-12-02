@@ -34,10 +34,12 @@ Source_Code/
   experiments/
     run_middlebury.py     runs all experiments (E1–E5) -> Results/middlebury/*.csv
     make_figures.py       tables + figures for the paper -> Results/tables, Results/figures
+    run_samples.py        in-the-wild photos (E6, visual only) -> Results/samples/, fig_in_the_wild
+    ablation_margin.py    background-margin ablation of our filler -> Results/tables/ablation_margin.csv
   tests/test_core.py      unit tests on a hand-derivable synthetic scene
 Assets/
   download_assets.py      fetches the Middlebury data + model weights
-  samples/                in-the-wild test photos (see Assets/samples/CREDITS.md)
+  samples/                4 in-the-wild test photos taken by the author (see Assets/samples/CREDITS.md)
 Results/                  experiment outputs, tables, figures (regenerable)
 paper/                    LaTeX source (IEEEtran): main.tex, refs.bib, main_table.tex, figures/
                           (upload the whole folder to Overleaf and compile -> Paper.pdf)
@@ -97,6 +99,8 @@ python -m pytest Source_Code/tests -q
 ```powershell
 python Source_Code/experiments/run_middlebury.py     # ~5 min on the GPU above; writes Results/middlebury/
 python Source_Code/experiments/make_figures.py       # writes Results/tables/ and Results/figures/
+python Source_Code/experiments/run_samples.py        # in-the-wild photos -> Results/samples/
+python Source_Code/experiments/ablation_margin.py    # margin ablation (after run_middlebury.py)
 ```
 | Paper item | File |
 |---|---|
@@ -109,7 +113,14 @@ python Source_Code/experiments/make_figures.py       # writes Results/tables/ an
 | Qualitative figures | `Results/figures/fig_qualitative_*.png` |
 | Software versions used | `Results/middlebury/environment.json` |
 
+| Background-margin ablation | `Results/tables/ablation_margin.csv` |
+| In-the-wild photos (stereo outputs per photo) | `Results/samples/<photo>/`, `Results/figures/fig_in_the_wild.png` |
+
 Everything is deterministic (no random sampling). Depth inference timings depend on the GPU.
+
+**Performance note (Windows):** `stereo3d/__init__.py` sets `OMP_WAIT_POLICY=PASSIVE` before PyTorch
+loads. Without it, PyTorch's OpenMP threads busy-wait and slowed our NumPy/OpenCV stages 3–6× in our
+measurements (e.g. warping a 1.2 MP photo took 900 ms instead of 260 ms).
 
 ## 6. External components and licenses
 | Component | Use | License / terms |
@@ -133,8 +144,12 @@ components above keep their own licenses.
   documentation and the report. Every reference was checked against its source. All code was run and its
   results inspected by the author.
 - **Depth Anything V2**: the only pre-trained model used (inference only; no training or fine-tuning).
-- **Author's own contribution:** <FILL IN: e.g. choosing the topic and the design of the depth-aware
-  filling, running and tuning experiments, interpreting results, editing the report, recording the demo>.
+- **Author's own contribution:** selected the topic and scoped the problem (single-image stereo conversion
+  with a focus on disocclusion artifacts); chose the tools, dataset, evaluation design and deliverable formats;
+  directed and reviewed the implementation and the experiments; captured the in-the-wild test photos;
+  verified the results and references; compiled the final report; recorded the demo; and is able to explain
+  every module of the pipeline (see `docs/STUDY_GUIDE.md`). Implementation code and the report draft were
+  produced with AI assistance as described above.
 
 ## 8. Known limitations
 - Monocular depth is relative. In-the-wild stereo strength is a user choice, not metric geometry.
