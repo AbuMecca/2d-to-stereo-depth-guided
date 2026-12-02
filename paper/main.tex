@@ -1,0 +1,226 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{url}
+\graphicspath{{figures/}}
+
+\begin{document}
+
+\title{Depth-Guided 2D-to-Stereoscopic Conversion with Occlusion-Aware Disocclusion Filling}
+
+\author{\IEEEauthorblockN{Amro Hossameldin Zakaria}
+\IEEEauthorblockA{Student ID: 222004065\\
+Multimedia \& Virtual Reality, Mini Project (Topic 01)\\
+Prof.\ Omar Fahmy, Academic Year 2026--2027}}
+
+\maketitle
+
+\begin{abstract}
+Stereoscopic displays need two views, yet most images are captured with a single camera.
+We present a 2D-to-stereo conversion prototype that estimates relative depth with the pre-trained
+Depth Anything~V2 network, maps it to pixel disparity, and synthesises the right-eye view by
+z-buffered depth-image-based rendering (DIBR). View synthesis exposes \emph{disocclusions}, regions
+hidden in the input view, which generic inpainting fills by blending foreground and background colours.
+Our contribution is an occlusion-aware pipeline: (i)~depth-edge snapping, which removes
+``flying pixels'' at object boundaries, and (ii)~a depth-aware hole filler that propagates only
+background colours and smooths them with a depth-gated normalised convolution. We evaluate against the
+\emph{real} right views of 15 Middlebury~2014 scenes. With ground-truth disparity, our filler improves
+hole-region PSNR by 1.2\,dB and LPIPS by 15\% over Telea inpainting. With estimated depth the gain shrinks
+(+0.2\,dB, $-6$\% LPIPS) because depth error dominates, but it still wins on 14 of 15 scenes.
+\end{abstract}
+
+\begin{IEEEkeywords}
+2D-to-3D conversion, stereoscopy, monocular depth estimation, depth-image-based rendering, disocclusion, inpainting
+\end{IEEEkeywords}
+
+\section{Introduction}
+Virtual-reality headsets, 3D displays and even cheap anaglyph glasses rely on binocular disparity: each
+eye sees the scene from a slightly different position. Converting the large body of existing monocular
+photographs into stereo therefore requires synthesising a second, horizontally shifted viewpoint.
+Two errors dominate the result. The first is wrong \emph{geometry}, when the estimated depth is inaccurate.
+The second is \emph{disocclusion} artifacts: background regions that become visible in the new view but have no
+pixels in the input and must be invented.
+
+Recent monocular depth networks~\cite{ranftl2022midas,yang2024depthv2} have made the first problem
+far more tractable. The second is still usually handled with generic image inpainting, which does not
+know that a disocclusion is, by construction, \emph{background}. It therefore smears foreground colour into
+the hole, producing halos that are especially visible in stereo.
+
+\textbf{Objectives.} (1)~Build a working single-image-to-stereo prototype viewable without a headset
+(anaglyph, side-by-side, wiggle GIF). (2)~Design and implement an occlusion-aware artifact-handling stage.
+(3)~Quantify synthesis quality against real stereo ground truth, separating depth errors from
+hole-filling errors, and measure stereo consistency and runtime.
+
+\section{Related Work}
+\textbf{Depth-image-based rendering.} Fehn~\cite{fehn2004dibr} established DIBR for 3D-TV: a
+virtual view is rendered from one colour image plus per-pixel depth, with holes treated by depth-map
+smoothing or interpolation. Our warper follows this model with an explicit z-buffer.
+
+\textbf{Monocular depth.} MiDaS~\cite{ranftl2022midas} showed that mixing datasets with a scale- and
+shift-invariant loss yields robust zero-shot relative depth. Depth Anything~V2~\cite{yang2024depthv2}
+trains a large teacher on synthetic data and distils it into student models through pseudo-labelled real images,
+improving fine detail. We use its Small (24.8M-parameter) model.
+
+\textbf{End-to-end and layered conversion.} Deep3D~\cite{xie2016deep3d} learns to predict the right view
+directly from 3D movies. 3D Photography~\cite{shih2020photo3d} builds a layered depth image and
+inpaints colour and depth in occluded layers with learned networks. These achieve high quality but need
+training data or heavy models, whereas our method is training-free and runs in under a second.
+
+\textbf{Inpainting.} Telea's fast-marching method~\cite{telea2004inpainting} and Navier-Stokes
+inpainting~\cite{bertalmio2001ns} propagate image information isophote-wise from the hole boundary.
+Both are geometry-agnostic, and we use them as baselines.
+
+\section{Methodology and Implementation}
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_qualitative_Adirondack.pdf}\\[-1mm]
+\includegraphics[width=\textwidth]{fig_qualitative_Motorcycle.pdf}
+\caption{Qualitative comparison with Depth Anything~V2 depth. The yellow box in the input marks the crop
+shown in the remaining panels. Telea blends the red foreground into the disocclusion, while our filler uses background colours only.
+Residual streaks come from depth errors along the object boundary.}
+\label{fig:qual}
+\end{figure*}
+
+\textbf{Pipeline.} Input image $I_L$ $\rightarrow$ relative inverse depth $\rightarrow$ disparity
+$D$ $\rightarrow$ edge snapping $\rightarrow$ forward warp $\rightarrow$ hole filling $\rightarrow$
+right view $I_R$ $\rightarrow$ anaglyph / SBS / GIF. All stages except the depth network are our own
+NumPy/OpenCV~\cite{bradski2000opencv} code. The depth model is run with PyTorch~\cite{paszke2019pytorch}
+via Hugging Face Transformers~\cite{wolf2020transformers}.
+
+\textbf{Depth to disparity.} For rectified cameras with focal length $f$ and baseline $B$, a point at depth
+$Z$ has disparity $d = fB/Z$, i.e.\ proportional to inverse depth, which is what the network predicts up to an
+unknown affine transform. For in-the-wild images we normalise the prediction $p$ robustly to
+$n\in[0,1]$ (1st/99th percentiles) and set $d = d_{\max}(n-c)$, where $d_{\max}$ (default 3\% of the
+width) controls stereo strength and $c$ places the zero-parallax (screen) plane. For evaluation we fit
+$d = a\,p + b$ to ground-truth disparity by least squares, the standard protocol for affine-invariant
+depth~\cite{ranftl2022midas}.
+
+\textbf{Z-buffered forward warping.} Every pixel $(x,y)$ is moved to $(\mathrm{round}(x-d),y)$. When
+several pixels collide, the one with the largest disparity (nearest) must win. We resolve this deterministically
+by sorting all (target, disparity) pairs and keeping the last pair per target, which is a vectorised
+z-buffer. Target pixels that receive nothing form the hole mask $H$.
+
+\textbf{Depth-edge snapping (contribution 1).} Networks predict smooth ramps across depth discontinuities.
+Ramp pixels receive intermediate disparities and are warped into the middle of the disocclusion as
+ghosts. We compute the local maximum $D^{+}$ and minimum $D^{-}$ in a $7{\times}7$ window (morphological
+dilation and erosion). Where $D^{+}-D^{-}>3$\,px, each pixel is replaced by whichever of $D^{+}$ or $D^{-}$ is
+closer, turning ramps into steps.
+
+\textbf{Depth-aware hole filling (contribution 2).} Since a disocclusion is background that the foreground
+was hiding, (a)~for each hole pixel we find the nearest valid pixels to its left and right on the same row
+and copy the one with the \emph{smaller} warped disparity (farther). (b)~To remove the resulting streaks,
+each hole pixel $p$ is replaced by a normalised convolution over a $13{\times}13$ window,
+\begin{equation}
+I(p)=\frac{\sum_{q} g(p-q)\,[D(q)\le D(p)+\tau]\,I(q)}{\sum_{q} g(p-q)\,[D(q)\le D(p)+\tau]},
+\end{equation}
+with Gaussian $g$ ($\sigma{=}3$) and $\tau{=}1$\,px, where $D(p)$ is the background disparity assigned in (a).
+The depth test acts as the range kernel of a cross bilateral filter, so foreground pixels can
+never contribute. Rows that have no valid neighbour fall back to Telea inpainting.
+
+\textbf{Prototype.} A Gradio~\cite{abid2019gradio} web UI lets the user upload a photo, adjust
+$d_{\max}$ and $c$, switch hole fillers, and view depth, holes, the right view, an anaglyph, a side-by-side pair,
+and a wiggle GIF. A CLI and unit tests (an analytically derived two-plane scene) are included.
+
+\section{Experiments}
+\textbf{Data and protocol.} We use all 15 scenes of the Middlebury~2014 MiddEval3 quarter-resolution
+training set~\cite{scharstein2014middlebury} (about $720{\times}490$\,px). The left image is the input, and the
+\emph{captured} right image and the ground-truth (GT) disparity serve as references. The right border strip
+that no left pixel can reach (width $\max d$) is excluded. We report PSNR, SSIM~\cite{wang2004ssim}, and
+LPIPS~\cite{zhang2018lpips} over the hole region (disocclusions dilated by 2\,px to capture halos, subscript $h$),
+because outside it all fillers give identical pixels. Depth comes either from GT (oracle) or from
+Depth Anything~V2 aligned to GT. Stereo consistency is measured by running OpenCV
+SGBM~\cite{hirschmuller2008sgm} on the synthesised pair and computing the bad-2px rate against the intended
+disparity. Experiments ran on an RTX~5060 Laptop GPU and are reproducible with one script.
+
+\begin{table}[t]
+\caption{Hole-region quality, mean over 15 Middlebury scenes. Oracle: GT disparity. DA-V2: Depth
+Anything~V2 with edge snapping. Last column: fill time.}
+\label{tab:main}
+\centering
+\setlength{\tabcolsep}{2.6pt}
+\footnotesize
+\begin{tabular}{lccc|cccr}
+\toprule
+ & \multicolumn{3}{c|}{Oracle depth} & \multicolumn{3}{c}{DA-V2 depth} & \\
+Method & PSNR$_h\!\uparrow$ & SSIM$_h\!\uparrow$ & LPIPS$_h\!\downarrow$ & PSNR$_h\!\uparrow$ & SSIM$_h\!\uparrow$ & LPIPS$_h\!\downarrow$ & ms \\
+\midrule
+\input{main_table.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Hole filling (Table~\ref{tab:main}, Fig.~\ref{fig:bars}).} With oracle depth, our filler is best on
+every metric: +1.22\,dB PSNR$_h$ over Telea and +1.10\,dB over Navier-Stokes, with LPIPS$_h$ reduced by
+15\% and 9\%, respectively. It beats Telea in PSNR$_h$ on all 15 scenes and in LPIPS$_h$ on 14. The ablation
+shows that background propagation alone already yields most of the PSNR gain (21.42\,dB), and the depth-gated
+smoothing removes streaks (LPIPS$_h$ 0.157$\rightarrow$0.142). With estimated depth the gap narrows to
++0.21\,dB and LPIPS$_h$ 0.216 vs.\ 0.230 (Telea) and 0.217 (Navier-Stokes). Our filler still beats Telea on
+14 of 15 scenes and Navier-Stokes on 10.
+Fig.~\ref{fig:qual} shows the reason: Telea pulls red foreground colour into the hole, while ours keeps the
+background.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_methods_hole_metrics.pdf}
+\caption{LPIPS in the hole region (lower is better) for (a) oracle and (b) estimated depth. Blue bars are our variants.}
+\label{fig:bars}
+\end{figure}
+
+\textbf{Depth is the bottleneck.} The aligned Depth Anything~V2 disparity has a mean end-point error
+of 3.0\,px, with 47\% of pixels off by more than 2\,px (worst: Jadeplant 9.1\,px, Vintage 6.6\,px, both full of thin
+structures). Consequently, full-image PSNR drops from 24.4\,dB (oracle) to 19.6\,dB with the same filler,
+a drop four times larger than the largest hole-region gain obtained by changing the filler (1.2\,dB). When the depth boundary is
+misplaced, the ``background'' side used by our method is itself wrong, which explains the smaller gain.
+
+\textbf{Edge snapping.} With estimated depth, snapping lowers LPIPS$_h$ for every filler (ours:
+0.233$\rightarrow$0.216, Telea: 0.240$\rightarrow$0.230) at a cost of 0.15\,dB PSNR$_h$. With GT depth,
+which already has sharp steps, it only adds error (21.79$\rightarrow$21.03\,dB), so we enable it only for
+predicted depth.
+
+\textbf{Stereo consistency and baseline.} SGBM recovers the intended disparity from our synthesised pairs
+with an 11--12\% bad-2px rate, lower than on the \emph{real} Middlebury pairs (16.1\%), which have noise and
+lighting differences. Hole filling changes this by less than 1.6 points, as expected, since disoccluded pixels have no
+match in the left view. Ours is about 0.8 points worse than Telea, likely because its smooth fills offer less
+texture to the matcher. Scaling the disparity from $0.5\times$ to $2\times$ grows the hole area from 5.7\% to 17.5\%
+of the image (Fig.~\ref{fig:sweep}), which motivates conservative stereo strength.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_sweep.pdf}
+\caption{Effect of stereo baseline (disparity scale, DA-V2 depth): hole area and SGBM bad-2px rate.}
+\label{fig:sweep}
+\end{figure}
+
+\textbf{Runtime.} Per $\sim$0.35\,MP image: depth inference 34--110\,ms (mean 61\,ms), edge snapping 2\,ms,
+warping 70\,ms, and filling 15\,ms (stretch), 25\,ms (our propagation only), $\approx$150\,ms (Telea/NS), and 417\,ms (ours, full).
+The full filler is the slowest stage because the depth-gated convolution is a Python loop over offsets, which
+could be vectorised on the GPU.
+
+\section{Limitations and Conclusion}
+\textbf{Limitations.} (1)~Monocular depth is only relative. In the wild, stereo strength is a user choice
+and not metric geometry, and on Middlebury we rely on GT alignment. (2)~Large disocclusions over textured
+backgrounds are filled by smooth extrapolation, so new texture cannot be hallucinated. (3)~Thin structures, transparent
+or reflective surfaces, and depth-boundary errors propagate directly into the stereo pair (Jadeplant,
+Vintage). (4)~The evaluation covers 15 indoor scenes at quarter resolution, and the \texttt{MotorcycleE}/\texttt{PianoL}
+pairs contain deliberate exposure and lighting changes that lower absolute scores for all methods.
+
+\textbf{Conclusion.} A training-free pipeline (pre-trained monocular depth, z-buffered DIBR,
+occlusion-aware filling) turns single photos into viewable stereo pairs in well under a second. Using depth to decide
+\emph{which side of a hole to trust} consistently improves disocclusion quality over geometry-agnostic
+inpainting, by a large margin when depth is accurate. The experiments also show that depth accuracy at object
+boundaries, rather than inpainting, is the main remaining error source. Future work: boundary-aware depth
+refinement, learned inpainting conditioned on our background mask, and temporal consistency for video.
+
+\section*{AI Usage and Reproducibility}
+Claude (Anthropic) assisted with code scaffolding, reference search, and drafting. All references were
+verified against their sources, and all numbers come from the released scripts. Depth Anything~V2 Small
+(Apache-2.0) is the only pre-trained model. Code, instructions, and raw results:
+\url{https://github.com/AbuMecca/2d-to-stereo-depth-guided}.
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}

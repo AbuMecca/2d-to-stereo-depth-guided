@@ -1,0 +1,25 @@
+{
+  "torch": "2.11.0+cu128",
+  "cuda": "12.8",
+  "transformers": "5.25.0",
+  "opencv": "5.1.0",
+  "gpu": "NVIDIA GeForce RTX 5060 Laptop GPU",
+  "depth_model": "depth-anything/Depth-Anything-V2-Small-hf",
+  "scenes": [
+    "Adirondack",
+    "ArtL",
+    "Jadeplant",
+    "Motorcycle",
+    "MotorcycleE",
+    "Piano",
+    "PianoL",
+    "Pipes",
+    "Playroom",
+    "Playtable",
+    "PlaytableP",
+    "Recycle",
+    "Shelves",
+    "Teddy",
+    "Vintage"
+  ]
+}

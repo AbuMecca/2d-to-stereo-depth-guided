@@ -1,0 +1,9 @@
+depth,edge_snap,Method,psnr,psnr_hole,lpips_hole,sgbm_bad2
+da,False,Telea,19.5263,17.9911,0.2403,11.0280
+da,False,Ours (full),19.6956,18.3339,0.2326,11.8495
+da,True,Telea,19.4684,17.9699,0.2297,11.4029
+da,True,Ours (full),19.5693,18.1772,0.2164,12.2104
+gt,False,Telea,23.5395,20.5665,0.1681,11.1252
+gt,False,Ours (full),24.3911,21.7922,0.1422,11.9041
+gt,True,Telea,22.9278,20.2278,0.1833,11.9191
+gt,True,Ours (full),23.4668,21.0265,0.1629,12.5415
