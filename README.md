@@ -112,7 +112,6 @@ python Source_Code/experiments/ablation_margin.py    # margin ablation (after ru
 | Disparity sweep (E4) | `Results/middlebury/e4_sweep.csv`, `Results/figures/fig_sweep.png` |
 | Qualitative figures | `Results/figures/fig_qualitative_*.png` |
 | Software versions used | `Results/middlebury/environment.json` |
-
 | Background-margin ablation | `Results/tables/ablation_margin.csv` |
 | In-the-wild photos (stereo outputs per photo) | `Results/samples/<photo>/`, `Results/figures/fig_in_the_wild.png` |
 
@@ -134,10 +133,10 @@ measurements (e.g. warping a 1.2 MP photo took 900 ms instead of 260 ms).
 | lpips | LPIPS metric | BSD-2 |
 | Gradio | demo UI | Apache-2.0 |
 | NumPy, pandas, matplotlib, Pillow | numerics, tables, plots, GIF | BSD / PSF / HPND |
+| Sample photos (`Assets/samples/`) | in-the-wild tests | taken by the author, MIT (see `Assets/samples/CREDITS.md`) |
 
 Our own code is released under the MIT License (see [`LICENSE`](LICENSE)). The third-party
 components above keep their own licenses.
-| Sample photos | in-the-wild tests | see `Assets/samples/CREDITS.md` |
 
 ## 7. AI usage disclosure
 - **Claude (Anthropic), via Claude Code**: assisted with code scaffolding, literature search, and drafting of the
