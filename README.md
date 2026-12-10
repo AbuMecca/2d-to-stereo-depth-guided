@@ -38,13 +38,14 @@ Source_Code/
     ablation_margin.py    background-margin ablation of our filler -> Results/tables/ablation_margin.csv
   tests/test_core.py      unit tests on a hand-derivable synthetic scene
 Assets/
+  README.md               where the external data and model come from (acquisition instructions)
   download_assets.py      fetches the Middlebury data + model weights
   samples/                4 in-the-wild test photos taken by the author (see Assets/samples/CREDITS.md)
 Results/                  experiment outputs, tables, figures (regenerable)
-paper/                    LaTeX source (IEEEtran): main.tex, refs.bib, main_table.tex, figures/
-                          (upload the whole folder to Overleaf and compile -> Paper.pdf)
-docs/STUDY_GUIDE.md       concept explanations + discussion Q&A
 ```
+The GitHub repository additionally contains `paper/` (LaTeX source of `Paper.pdf`, IEEEtran),
+`docs/STUDY_GUIDE.md` (concept notes) and the `LICENSE` file. The submission package contains only
+the items required by the course.
 
 ## 2. Prerequisites
 | Item | Version used | Notes |
@@ -135,7 +136,7 @@ measurements (e.g. warping a 1.2 MP photo took 900 ms instead of 260 ms).
 | NumPy, pandas, matplotlib, Pillow | numerics, tables, plots, GIF | BSD / PSF / HPND |
 | Sample photos (`Assets/samples/`) | in-the-wild tests | taken by the author, MIT (see `Assets/samples/CREDITS.md`) |
 
-Our own code is released under the MIT License (see [`LICENSE`](LICENSE)). The third-party
+Our own code is released under the MIT License (`LICENSE` file in the GitHub repository). The third-party
 components above keep their own licenses.
 
 ## 7. AI usage disclosure
@@ -147,7 +148,7 @@ components above keep their own licenses.
   with a focus on disocclusion artifacts); chose the tools, dataset, evaluation design and deliverable formats;
   directed and reviewed the implementation and the experiments; captured the in-the-wild test photos;
   verified the results and references; compiled the final report; recorded the demo; and is able to explain
-  every module of the pipeline (see `docs/STUDY_GUIDE.md`). Implementation code and the report draft were
+  every module of the pipeline. Implementation code and the report draft were
   produced with AI assistance as described above.
 
 ## 8. Known limitations
